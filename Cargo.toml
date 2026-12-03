@@ -1,14 +1,37 @@
-# El workspace de core/uapi: el generador de midland-uapi. backend lee el IR del extractor (extractor/, C23 +
-# libclang, con Meson) y escribe el crate midland-uapi, su oráculo y el merge de features; es una herramienta del
-# host y compila para el host.
-#
-# tests/hello queda fuera del workspace a propósito: es un consumidor del crate generado (build/midland-uapi), que
-# no existe hasta que corre el generador; si fuera miembro, Cargo no podría resolver el workspace para compilar
-# el generador. Compila para el target propio con su .cargo/config.toml (`just prueba`).
-[workspace]
-resolver = "3"
-members = ["backend"]
-exclude = ["tests/hello"]
+[package]
+name = "midland-uapi-rust"
+version = "0.0.0"
+edition = "2024"
+publish = false
+autobins = false
+# `cargo run` corre el generador del crate (los otros binarios son lo de Vulkan).
+default-run = "midland-uapi-rust"
+description = "Lee el IR del generador (UAPI.merged.json) y escribe el crate midland-uapi, no_std y sin libc"
+
+# Herramienta del host: compila para el host, sin el target propio. Un solo paquete, sin workspace: tests/hello y
+# tests/disponible son paquetes aparte (cada uno con su [workspace] vacío) que consumen el crate generado.
+
+[dependencies]
+serde_json = "1"
+# El crate se arma como tokens de Rust (quote), se valida como un archivo de Rust (syn) y se escribe formateado
+# (prettyplease): el generador no escribe Rust como texto.
+proc-macro2 = "1"
+quote = "1"
+syn = { version = "3", default-features = false, features = ["full", "parsing", "printing"] }
+prettyplease = "0.3"
+
+[[bin]]
+name = "midland-uapi-rust"
+path = "src/main.rs"
+
+# Modo Vulkan (midland-vk, #12): IR de vulkan_core.h → crate Rust, y su oráculo contra clang.
+[[bin]]
+name = "midland-vk-rust"
+path = "src/bin/vulkan.rs"
+
+[[bin]]
+name = "midland-vk-oracle"
+path = "src/bin/vk_oracle.rs"
 
 [profile.release]
 panic = "abort"

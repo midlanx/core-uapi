@@ -1095,7 +1095,7 @@ fn main() -> ExitCode {
     };
     // La versión de midland-uapi tiene una sola fuente: VERSION, en la raíz del repo. Los metadatos son los que crates.io
     // pide para publicar. Es TOML, no Rust: va como texto.
-    let version = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../VERSION")).trim();
+    let version = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/VERSION")).trim();
     let cargo = format!(
         "[package]\nname = \"midland-uapi\"\nversion = \"{version}\"\nedition = \"2024\"\n\
          description = \"La UAPI del kernel de Linux para Midland: syscalls, ioctls, constantes y layouts, no_std y sin libc\"\n\

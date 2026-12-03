@@ -1,3 +1,0 @@
-# La ruta al IR del generador (UAPI.merged.json, de una Release de midlanx/core-generator o de un build local). Vacía:
-# sólo se compila midland-uapi-rust y corren las pruebas que no piden el crate.
-option('ir', type: 'string', value: '', description: 'el IR del generador (UAPI.merged.json) del que sale el crate')
