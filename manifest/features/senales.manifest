@@ -1,0 +1,18 @@
+# Manifiesto de la feature `senales` de midland-uapi: lo que el motor (rust/midland-ui-rs) le pide al kernel para
+# que la sesión de la app (src/session.rs) termine limpia con SIGTERM o SIGINT y escriba su informe: bloquear
+# esas señales y leerlas por un signalfd en el epoll del bucle (pasarle el problema al kernel: sin un manejador
+# de señales ni un trampolín propio). Formato: el de manifest/base.manifest. Vive en core/uapi, que es dueño de
+# todos los manifiestos: `just uapi-ui` genera siempre el crate con todas las features (apagadas por omisión) y
+# el consumidor prende la suya en su Cargo.toml (features = ["senales"]); sin la feature, midland-uapi no trae nada
+# de esto. Antes vivía en el motor de ui.
+
+# ── Syscalls ──────────────────────────────────────────────────────────────
+src kernel/signal.c                   # rt_sigprocmask
+syscall rt_sigprocmask    # bloquear SIGTERM y SIGINT en el hilo de la sesión
+src fs/signalfd.c                     # signalfd4
+syscall signalfd4         # las señales bloqueadas, como un fd que se lee en el epoll
+
+# ── Headers ───────────────────────────────────────────────────────────────
+tu fs/signalfd.c                      # linux/signalfd.h
+header include/uapi/linux/signalfd.h          # SFD_CLOEXEC, SFD_NONBLOCK, struct signalfd_siginfo
+header include/uapi/asm-generic/signal-defs.h # SIG_BLOCK

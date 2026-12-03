@@ -1,0 +1,8 @@
+# El target propio (ADR 0003 §6): x86_64 Linux sin libc. Un target JSON y build-std son inestables en el rustc
+# estable: hace falta RUSTC_BOOTSTRAP=1 en el entorno (cargo no lo lee de acá); `just prueba` lo pone.
+[build]
+target = "../../targets/x86_64-unknown-linux-midland.json"
+
+[unstable]
+build-std = ["core"]
+json-target-spec = true

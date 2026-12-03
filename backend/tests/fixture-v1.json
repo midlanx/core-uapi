@@ -1,0 +1,697 @@
+{
+ "schema": "midland-uapi/1",
+ "kernel": {
+  "rev": "3dab139d4795f688e4f243e40c7474df00d329d9",
+  "arch": "x86_64",
+  "config": "allyesconfig"
+ },
+ "manifest": {
+  "path": "generator/manifest/midland-ui.manifest",
+  "sha256": "0000000000000000000000000000000000000000000000000000000000000001"
+ },
+ "extractor": {
+  "libclang": "fixture",
+  "sources": [
+   "fs/open.c"
+  ],
+  "tus": []
+ },
+ "coverage": {
+  "table": 5,
+  "extracted": 5,
+  "types": 2,
+  "missing": [],
+  "skipped_sources": [],
+  "constants": 19,
+  "ioctls": 6,
+  "skipped_macros": [
+   {
+    "name": "input_event_sec",
+    "header": "include/uapi/linux/input.h",
+    "line": 30,
+    "why": "fixture"
+   }
+  ]
+ },
+ "syscalls": [
+  {
+   "name": "openat",
+   "nr": 257,
+   "noreturn": false,
+   "source": {
+    "file": "fs/open.c",
+    "line": 1385
+   },
+   "returns": {
+    "c": "long",
+    "new_fd": true,
+    "may_return_fd": false,
+    "creates_fd": true,
+    "evidence": "do_sys_open"
+   },
+   "params": [
+    {
+     "name": "dfd",
+     "type": {
+      "kind": "int",
+      "c": "int",
+      "size": 4,
+      "signed": true
+     },
+     "direction": "value",
+     "flags": []
+    },
+    {
+     "name": "filename",
+     "type": {
+      "kind": "ptr",
+      "c": "const char *",
+      "size": 8,
+      "user": true,
+      "const": true,
+      "pointee": {
+       "kind": "int",
+       "c": "const char",
+       "size": 1,
+       "signed": false
+      }
+     },
+     "direction": "in",
+     "flags": [
+      "in",
+      "string"
+     ],
+     "evidence": "do_sys_open"
+    },
+    {
+     "name": "flags",
+     "type": {
+      "kind": "int",
+      "c": "int",
+      "size": 4,
+      "signed": true
+     },
+     "direction": "value",
+     "flags": []
+    },
+    {
+     "name": "mode",
+     "type": {
+      "kind": "int",
+      "c": "unsigned short",
+      "size": 2,
+      "signed": false
+     },
+     "direction": "value",
+     "flags": []
+    }
+   ]
+  },
+  {
+   "name": "close",
+   "nr": 3,
+   "noreturn": false,
+   "source": {
+    "file": "fs/open.c",
+    "line": 1496
+   },
+   "returns": {
+    "c": "long",
+    "new_fd": false,
+    "may_return_fd": false,
+    "creates_fd": false
+   },
+   "params": [
+    {
+     "name": "fd",
+     "type": {
+      "kind": "int",
+      "c": "unsigned int",
+      "size": 4,
+      "signed": false
+     },
+     "direction": "value",
+     "flags": [
+      "fd_consume"
+     ],
+     "evidence": "file_close_fd"
+    }
+   ]
+  },
+  {
+   "name": "write",
+   "nr": 1,
+   "noreturn": false,
+   "source": {
+    "file": "fs/read_write.c",
+    "line": 747
+   },
+   "returns": {
+    "c": "long",
+    "new_fd": false,
+    "may_return_fd": false,
+    "creates_fd": false
+   },
+   "params": [
+    {
+     "name": "fd",
+     "type": {
+      "kind": "int",
+      "c": "unsigned int",
+      "size": 4,
+      "signed": false
+     },
+     "direction": "value",
+     "flags": [
+      "fd_borrow"
+     ],
+     "evidence": "ksys_write"
+    },
+    {
+     "name": "buf",
+     "type": {
+      "kind": "ptr",
+      "c": "const char *",
+      "size": 8,
+      "user": true,
+      "const": true,
+      "pointee": {
+       "kind": "int",
+       "c": "const char",
+       "size": 1,
+       "signed": false
+      }
+     },
+     "direction": "in",
+     "flags": []
+    },
+    {
+     "name": "count",
+     "type": {
+      "kind": "int",
+      "c": "unsigned long",
+      "size": 8,
+      "signed": false
+     },
+     "direction": "value",
+     "flags": []
+    }
+   ]
+  },
+  {
+   "name": "clock_gettime",
+   "nr": 228,
+   "noreturn": false,
+   "source": {
+    "file": "kernel/time/posix-stubs.c",
+    "line": 60
+   },
+   "returns": {
+    "c": "long",
+    "new_fd": false,
+    "may_return_fd": false,
+    "creates_fd": false
+   },
+   "params": [
+    {
+     "name": "which_clock",
+     "type": {
+      "kind": "int",
+      "c": "int",
+      "size": 4,
+      "signed": true
+     },
+     "direction": "value",
+     "flags": []
+    },
+    {
+     "name": "tp",
+     "type": {
+      "kind": "ptr",
+      "c": "struct __kernel_timespec *",
+      "size": 8,
+      "user": true,
+      "const": false,
+      "pointee": {
+       "kind": "record",
+       "c": "struct __kernel_timespec",
+       "size": 16,
+       "tag": "__kernel_timespec",
+       "union": false
+      }
+     },
+     "direction": "unknown",
+     "flags": []
+    }
+   ]
+  },
+  {
+   "name": "exit_group",
+   "nr": 231,
+   "noreturn": true,
+   "source": {
+    "file": "kernel/exit.c",
+    "line": 1161
+   },
+   "returns": {
+    "c": "long",
+    "new_fd": false,
+    "may_return_fd": false,
+    "creates_fd": false
+   },
+   "params": [
+    {
+     "name": "error_code",
+     "type": {
+      "kind": "int",
+      "c": "int",
+      "size": 4,
+      "signed": true
+     },
+     "direction": "value",
+     "flags": []
+    }
+   ]
+  }
+ ],
+ "types": [
+  {
+   "tag": "__kernel_timespec",
+   "kind": "struct",
+   "anonymous": false,
+   "packed": false,
+   "incomplete": false,
+   "size": 16,
+   "align": 8,
+   "uapi": true,
+   "header": "include/uapi/linux/time_types.h",
+   "line": 7,
+   "fields": [
+    {
+     "name": "tv_sec",
+     "offset_bits": 0,
+     "bit_width": null,
+     "type": {
+      "kind": "int",
+      "c": "long long",
+      "size": 8,
+      "signed": true
+     }
+    },
+    {
+     "name": "tv_nsec",
+     "offset_bits": 64,
+     "bit_width": null,
+     "type": {
+      "kind": "int",
+      "c": "long long",
+      "size": 8,
+      "signed": true
+     }
+    }
+   ]
+  },
+  {
+   "tag": "input_id",
+   "kind": "struct",
+   "anonymous": false,
+   "packed": false,
+   "incomplete": false,
+   "size": 8,
+   "align": 2,
+   "uapi": true,
+   "header": "include/uapi/linux/input.h",
+   "line": 60,
+   "fields": [
+    {
+     "name": "bustype",
+     "offset_bits": 0,
+     "bit_width": null,
+     "type": {
+      "kind": "int",
+      "c": "__u16",
+      "size": 2,
+      "signed": false
+     }
+    },
+    {
+     "name": "vendor",
+     "offset_bits": 16,
+     "bit_width": null,
+     "type": {
+      "kind": "int",
+      "c": "__u16",
+      "size": 2,
+      "signed": false
+     }
+    },
+    {
+     "name": "product",
+     "offset_bits": 32,
+     "bit_width": null,
+     "type": {
+      "kind": "int",
+      "c": "__u16",
+      "size": 2,
+      "signed": false
+     }
+    },
+    {
+     "name": "version",
+     "offset_bits": 48,
+     "bit_width": null,
+     "type": {
+      "kind": "int",
+      "c": "__u16",
+      "size": 2,
+      "signed": false
+     }
+    }
+   ]
+  }
+ ],
+ "constants": [
+  {
+   "name": "_IOC_NRBITS",
+   "value": 8,
+   "unsigned": false,
+   "size": 4,
+   "c": "8",
+   "header": "include/uapi/asm-generic/ioctl.h",
+   "line": 29
+  },
+  {
+   "name": "_IOC_TYPEBITS",
+   "value": 8,
+   "unsigned": false,
+   "size": 4,
+   "c": "8",
+   "header": "include/uapi/asm-generic/ioctl.h",
+   "line": 30
+  },
+  {
+   "name": "_IOC_SIZEBITS",
+   "value": 14,
+   "unsigned": false,
+   "size": 4,
+   "c": "14",
+   "header": "include/uapi/asm-generic/ioctl.h",
+   "line": 38
+  },
+  {
+   "name": "_IOC_DIRBITS",
+   "value": 2,
+   "unsigned": false,
+   "size": 4,
+   "c": "2",
+   "header": "include/uapi/asm-generic/ioctl.h",
+   "line": 42
+  },
+  {
+   "name": "_IOC_NRSHIFT",
+   "value": 0,
+   "unsigned": false,
+   "size": 4,
+   "c": "0",
+   "header": "include/uapi/asm-generic/ioctl.h",
+   "line": 55
+  },
+  {
+   "name": "_IOC_TYPESHIFT",
+   "value": 8,
+   "unsigned": false,
+   "size": 4,
+   "c": "_IOC_NRSHIFT + _IOC_NRBITS",
+   "header": "include/uapi/asm-generic/ioctl.h",
+   "line": 56
+  },
+  {
+   "name": "_IOC_SIZESHIFT",
+   "value": 16,
+   "unsigned": false,
+   "size": 4,
+   "c": "_IOC_TYPESHIFT + _IOC_TYPEBITS",
+   "header": "include/uapi/asm-generic/ioctl.h",
+   "line": 57
+  },
+  {
+   "name": "_IOC_DIRSHIFT",
+   "value": 30,
+   "unsigned": false,
+   "size": 4,
+   "c": "_IOC_SIZESHIFT + _IOC_SIZEBITS",
+   "header": "include/uapi/asm-generic/ioctl.h",
+   "line": 58
+  },
+  {
+   "name": "_IOC_NONE",
+   "value": 0,
+   "unsigned": true,
+   "size": 4,
+   "c": "0U",
+   "header": "include/uapi/asm-generic/ioctl.h",
+   "line": 65
+  },
+  {
+   "name": "_IOC_WRITE",
+   "value": 1,
+   "unsigned": true,
+   "size": 4,
+   "c": "1U",
+   "header": "include/uapi/asm-generic/ioctl.h",
+   "line": 66
+  },
+  {
+   "name": "_IOC_READ",
+   "value": 2,
+   "unsigned": true,
+   "size": 4,
+   "c": "2U",
+   "header": "include/uapi/asm-generic/ioctl.h",
+   "line": 67
+  },
+  {
+   "name": "EV_KEY",
+   "value": 1,
+   "unsigned": false,
+   "size": 4,
+   "c": "0x01",
+   "header": "include/uapi/linux/input-event-codes.h",
+   "line": 44
+  },
+  {
+   "name": "AT_FDCWD",
+   "value": -100,
+   "unsigned": false,
+   "size": 4,
+   "c": "- 100",
+   "header": "include/uapi/linux/fcntl.h",
+   "line": 98
+  },
+  {
+   "name": "EPOLLET",
+   "value": 2147483648,
+   "unsigned": true,
+   "size": 4,
+   "c": "( 1U << 31 )",
+   "header": "include/uapi/linux/eventpoll.h",
+   "line": 41
+  },
+  {
+   "name": "CLOCK_MONOTONIC",
+   "value": 1,
+   "unsigned": false,
+   "size": 4,
+   "c": "1",
+   "header": "include/uapi/linux/time.h",
+   "line": 46
+  },
+  {
+   "name": "KEY_CNT",
+   "value": 768,
+   "unsigned": false,
+   "size": 4,
+   "c": "( KEY_MAX + 1 )",
+   "header": "include/uapi/linux/input-event-codes.h",
+   "line": 812
+  },
+  {
+   "name": "BIG_U64",
+   "value": 18446744073709551615,
+   "unsigned": true,
+   "size": 8,
+   "c": "( ~ 0UL )",
+   "header": "include/uapi/linux/fixture.h",
+   "line": 1
+  },
+  {
+   "name": "NEG_I64",
+   "value": -5000000000,
+   "unsigned": false,
+   "size": 8,
+   "c": "- 5000000000",
+   "header": "include/uapi/linux/fixture.h",
+   "line": 2
+  },
+  {
+   "name": "type",
+   "value": 7,
+   "unsigned": false,
+   "size": 4,
+   "c": "7",
+   "header": "include/uapi/linux/fixture.h",
+   "line": 3
+  }
+ ],
+ "ioctls": [
+  {
+   "name": "EVIOCGID",
+   "header": "include/uapi/linux/input.h",
+   "line": 155,
+   "c": "_IOR ( 'E' , 0x02 , struct input_id )",
+   "macro": "_IOR",
+   "params": [],
+   "dir": {
+    "int": 2
+   },
+   "type": {
+    "int": 69
+   },
+   "nr": {
+    "int": 2
+   },
+   "size": {
+    "int": 8
+   },
+   "arg": {
+    "c": "struct input_id",
+    "record": "input_id",
+    "size": 8
+   }
+  },
+  {
+   "name": "EVIOCGBIT",
+   "header": "include/uapi/linux/input.h",
+   "line": 180,
+   "c": "_IOC ( _IOC_READ , 'E' , 0x20 + ( ev ) , len )",
+   "macro": "_IOC",
+   "params": [
+    "ev",
+    "len"
+   ],
+   "dir": {
+    "int": 2
+   },
+   "type": {
+    "int": 69
+   },
+   "nr": {
+    "op": "+",
+    "l": {
+     "int": 32
+    },
+    "r": {
+     "param": "ev"
+    }
+   },
+   "size": {
+    "param": "len"
+   },
+   "arg": null
+  },
+  {
+   "name": "EVIOCGRAB",
+   "header": "include/uapi/linux/input.h",
+   "line": 190,
+   "c": "_IOW ( 'E' , 0x90 , int )",
+   "macro": "_IOW",
+   "params": [],
+   "dir": {
+    "int": 1
+   },
+   "type": {
+    "int": 69
+   },
+   "nr": {
+    "int": 144
+   },
+   "size": {
+    "int": 4
+   },
+   "arg": {
+    "c": "int",
+    "record": null,
+    "size": 4
+   }
+  },
+  {
+   "name": "EVIOCSFF",
+   "header": "include/uapi/linux/input.h",
+   "line": 186,
+   "c": "_IOW ( 'E' , 0x80 , struct ff_effect )",
+   "macro": "_IOW",
+   "params": [],
+   "dir": {
+    "int": 1
+   },
+   "type": {
+    "int": 69
+   },
+   "nr": {
+    "int": 128
+   },
+   "size": {
+    "int": 48
+   },
+   "arg": {
+    "c": "struct ff_effect",
+    "record": "ff_effect",
+    "size": 48
+   }
+  },
+  {
+   "name": "UI_DEV_CREATE",
+   "header": "include/uapi/linux/uinput.h",
+   "line": 10,
+   "c": "_IO ( 'U' , 1 )",
+   "macro": "_IO",
+   "params": [],
+   "dir": {
+    "int": 0
+   },
+   "type": {
+    "int": 85
+   },
+   "nr": {
+    "int": 1
+   },
+   "size": {
+    "int": 0
+   },
+   "arg": null
+  },
+  {
+   "name": "EVIOCGKEY",
+   "header": "include/uapi/linux/input.h",
+   "line": 177,
+   "c": "_IOC ( _IOC_READ , 'E' , 0x18 , len )",
+   "macro": "_IOC",
+   "params": [
+    "len"
+   ],
+   "dir": {
+    "int": 2
+   },
+   "type": {
+    "int": 69
+   },
+   "nr": {
+    "int": 24
+   },
+   "size": {
+    "param": "len"
+   },
+   "arg": null
+  }
+ ]
+}

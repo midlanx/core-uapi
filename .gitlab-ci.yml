@@ -1,0 +1,172 @@
+# CI de core/uapi: en cada commit y en cada MR, que el código del repo esté sano, rápido y sin el kernel.
+#
+#   check: backend-fmt-clippy-test · cargo-deny-sin-libc · secret_detection · version (en el MR, aviso)
+#          · el extractor (C23 + libclang), sin el kernel: extractor-formato · extractor-lint · extractor-unit
+#            · extractor-integracion · extractor-cobertura
+#
+# El CD (extraer la UAPI del kernel, generar el crate, probarlo y publicarlo) se arma después; lo que había está en la
+# historia de git (8b2b3ed y siguientes).
+#
+# Corre en el runner de midland2 (en la máquina de William, podman sin root); los runners compartidos de GitLab están
+# apagados para el grupo.
+
+variables:
+  # La versión tiene una sola fuente.
+  MIDLAND_VERSION_DE: VERSION
+  # El target propio (JSON) y build-std son inestables en el rustc estable (ADR 0003 §6).
+  RUSTC_BOOTSTRAP: "1"
+  # Dentro del proyecto, para que la caché de GitLab la guarde.
+  CARGO_HOME: $CI_PROJECT_DIR/.cargo-home
+  # El kernel (submódulo linux) no hace falta en el CI.
+  GIT_SUBMODULE_STRATEGY: none
+  # La plantilla Jobs/Secret-Detection corre secret_detection sólo en pipelines de rama, salvo con esta variable; y el
+  # workflow de abajo no crea pipelines de rama cuando hay un MR abierto. Sin ella, en un MR el escaneo no corre nunca.
+  AST_ENABLE_MR_PIPELINES: "true"
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_TAG
+      when: never
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    # Una rama con MR abierto ya corre el pipeline del MR: no dos pipelines por push.
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+      when: never
+    - if: $CI_COMMIT_BRANCH
+
+stages: [check]
+
+include:
+  # Escaneo disponible en Free: secretos commiteados por error.
+  - template: Jobs/Secret-Detection.gitlab-ci.yml
+
+secret_detection:
+  stage: check
+
+# Rust 1.98.1 (rust-toolchain.toml). La imagen de los jobs está pendiente de decidir (William, 2026-12-02).
+.rust:
+  image: docker.io/library/rust:1.98.1-slim-trixie
+  cache:
+    key:
+      files: [Cargo.lock]
+    paths: [.cargo-home/registry/, .cargo-home/git/]
+
+# El backend: formato, lints y sus pruebas (el IR de ejemplo → el crate, y el crate compila).
+backend-fmt-clippy-test:
+  stage: check
+  extends: .rust
+  script:
+    - rustup component add rustfmt clippy
+    - cargo fmt --check
+    - cargo clippy --all-targets --locked -- -D warnings
+    - cargo test --locked
+
+# El extractor (C23 con libclang), sin el kernel (meson -Dextraer=disabled): formato, lint, pruebas unit, pruebas de
+# integración y cobertura. LLVM fijado a la versión mayor de la imagen (Debian trixie: 19) con los paquetes versionados;
+# /usr/lib/llvm-19/bin trae clang, clang-format, clang-tidy, llvm-config, llvm-cov y llvm-profdata sin sufijo. Los
+# targets clang-format-check y clang-tidy los arma Meson solo, porque existen .clang-format y .clang-tidy.
+.extractor:
+  stage: check
+  image: docker.io/library/rust:1.98.1-slim-trixie
+  variables:
+    CC: clang
+  before_script:
+    - apt-get update -qq >/dev/null
+    - >-
+      DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends clang-19 llvm-19 libclang-19-dev
+      libclang-rt-19-dev clang-format-19 clang-tidy-19 meson ninja-build python3-pip >/dev/null
+    - export PATH=/usr/lib/llvm-19/bin:$PATH
+    - clang --version | head -1
+
+extractor-formato:
+  extends: .extractor
+  script:
+    - meson setup build -Dextraer=disabled
+    - ninja -C build clang-format-check
+
+extractor-lint:
+  extends: .extractor
+  script:
+    - meson setup build -Dextraer=disabled
+    - ninja -C build clang-tidy
+
+# Cada unidad pura aislada, sin libclang, con ASan y UBSan (las opciones del proyecto).
+extractor-unit:
+  extends: .extractor
+  script:
+    - meson setup build -Dextraer=disabled
+    - meson test -C build --suite extractor-unit --print-errorlogs
+  artifacts:
+    when: always
+    reports:
+      junit: build/meson-logs/testlog.junit.xml
+
+# Los adaptadores de libclang sobre C escrito en la prueba (en memoria), y el smoke del binario.
+extractor-integracion:
+  extends: .extractor
+  script:
+    - meson setup build -Dextraer=disabled
+    - meson test -C build --suite extractor-integracion --print-errorlogs
+  artifacts:
+    when: always
+    reports:
+      junit: build/meson-logs/testlog.junit.xml
+
+# Cobertura de las dos suites, con la de clang (-fprofile-instr-generate -fcoverage-mapping) y llvm-cov. El % del job
+# es el de líneas (la última columna de TOTAL); el reporte Cobertura va al MR. lcov_cobertura (fijado) pasa el lcov
+# de llvm-cov a Cobertura: Debian no trae ese conversor.
+extractor-cobertura:
+  extends: .extractor
+  script:
+    - pip install -q --break-system-packages --root-user-action=ignore lcov_cobertura==2.1.1
+    - >-
+      meson setup build-cov -Dextraer=disabled -Db_sanitize=none
+      -Dc_args='-fprofile-instr-generate -fcoverage-mapping' -Dc_link_args=-fprofile-instr-generate
+    - LLVM_PROFILE_FILE=$CI_PROJECT_DIR/build-cov/prof/%p-%m.profraw meson test -C build-cov --suite extractor-unit --suite extractor-integracion --print-errorlogs
+    - llvm-profdata merge -sparse build-cov/prof/*.profraw -o build-cov/cov.profdata
+    - objs=$(for t in build-cov/extractor/tests/unit_* build-cov/extractor/tests/integ_* build-cov/extractor/midland-uapi-extract; do [ -f "$t" ] && [ -x "$t" ] && echo "-object $t"; done)
+    - llvm-cov report --show-region-summary=false --show-branch-summary=false -instr-profile build-cov/cov.profdata $objs -ignore-filename-regex='extractor/tests/'
+    - llvm-cov export -format=lcov -instr-profile build-cov/cov.profdata $objs -ignore-filename-regex='extractor/tests/' > build-cov/lcov.info
+    - lcov_cobertura build-cov/lcov.info -b "$CI_PROJECT_DIR" -o build-cov/cobertura.xml
+  coverage: '/^TOTAL\s.*\s(\d+\.\d+)%$/'
+  artifacts:
+    reports:
+      coverage_report:
+        coverage_format: cobertura
+        path: build-cov/cobertura.xml
+
+# La regla dura de Rust: ninguna libc, ni transitiva (deny.toml). cargo-deny queda en la caché del proyecto.
+cargo-deny-sin-libc:
+  stage: check
+  extends: .rust
+  cache:
+    - key:
+        files: [Cargo.lock]
+      paths: [.cargo-home/registry/, .cargo-home/git/]
+    - key: cargo-deny-0.22.2
+      paths: [.cargo-home/bin/]
+  script:
+    - '[[ -x "$CARGO_HOME/bin/cargo-deny" ]] || cargo install --locked cargo-deny@0.22.2'
+    - '"$CARGO_HOME/bin/cargo-deny" --manifest-path Cargo.toml check bans'
+
+# En el MR, sólo un aviso: no todo MR sube la versión.
+version:
+  stage: check
+  extends: .rust
+  variables:
+    GIT_DEPTH: "0"
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  allow_failure: true
+  script:
+    - apt-get update -qq >/dev/null && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends git ca-certificates >/dev/null
+    - MIDLAND_VERSION=$(tr -d '[:space:]' < "$MIDLAND_VERSION_DE")
+    - |
+      [[ "$MIDLAND_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "FALLA: la versión '$MIDLAND_VERSION' de $MIDLAND_VERSION_DE no es X.Y.Z" >&2; exit 1; }
+      git fetch -q --tags --force origin
+      ultimo=$(git tag -l 'v[0-9]*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1 || true)
+      echo "último tag: ${ultimo:-ninguno}"
+      if git rev-parse -q --verify "refs/tags/v${MIDLAND_VERSION}" >/dev/null; then
+        echo "FALLA: v${MIDLAND_VERSION} ya existe. Subí $MIDLAND_VERSION_DE (por MR) antes de publicar." >&2; exit 1
+      fi
+      echo "versión nueva: v${MIDLAND_VERSION}"

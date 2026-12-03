@@ -1,0 +1,2 @@
+# clang-format (meson: ninja clang-format / clang-format-check) sólo sobre el extractor.
+extractor/**/*

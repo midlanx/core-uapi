@@ -1,0 +1,31 @@
+# Formato del código C del extractor (extractor/). Copia el estilo que ya tenía: tipo kernel (tabs de 8, llaves de
+# función en su línea, `if (x)` y su sentencia en dos líneas), pero con 120 columnas como el resto del repo
+# (rustfmt.toml). La versión de clang-format que vale es la del CI (Debian trixie, clang-format 19): otra versión
+# puede formatear distinto.
+BasedOnStyle: LLVM
+UseTab: AlignWithSpaces
+IndentWidth: 8
+TabWidth: 8
+ContinuationIndentWidth: 8
+ColumnLimit: 120
+BreakBeforeBraces: Linux
+IndentCaseLabels: false
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortFunctionsOnASingleLine: None
+AllowShortCaseLabelsOnASingleLine: false
+AllowShortLoopsOnASingleLine: false
+AllowShortBlocksOnASingleLine: Never
+AllowShortEnumsOnASingleLine: true
+Cpp11BracedListStyle: false
+PointerAlignment: Right
+SpaceBeforeParens: ControlStatements
+AlignAfterOpenBracket: Align
+AlignOperands: Align
+BreakBeforeBinaryOperators: None
+AlignEscapedNewlines: Left
+AlignTrailingComments: true
+MaxEmptyLinesToKeep: 1
+# Los includes van en el orden que les da cada archivo (el header propio primero).
+SortIncludes: Never
+# Los comentarios son prosa en español con su propio corte de línea.
+ReflowComments: false

@@ -1,0 +1,110 @@
+# Manifiesto de la feature `audio` de midland-uapi: lo que el framework de audio usa del kernel. Vive en
+# core/uapi, que es dueño de todos los manifiestos: `just uapi-ui` genera siempre el crate con todas las features
+# (apagadas por omisión) y el consumidor prende la suya (features = ["audio"]). Si una pieza del framework de
+# audio necesita algo del kernel, se agrega acá y se regenera: no se escribe a mano. frameworks/audio tiene
+# todavía una copia (uapi/midland-audio.manifest) con la que genera su propio midland-uapi: pendiente.
+#
+# Formato (el de manifest/base.manifest de Midland): `clave valor` por línea.
+#   src     .c del kernel que define syscalls   syscall  nombre o patrón con `*`
+#   tu      .c del kernel que incluye los headers pedidos (aporta sus flags de Kbuild)
+#   header  header del kernel: sus #define enteros, sus ioctls y sus structs/unions
+#   exclude patrón de nombres que no se emiten
+#
+# Prueba A0 (RFC 0001 §6). Cubre A1–A3: abrir y listar /dev/snd, el PCM por mmap, los controles de
+# la Scarlett (ALSA ctl + FCP), el MIDI crudo y el hilo de tiempo real.
+
+# ── Syscalls ──────────────────────────────────────────────────────────────
+src fs/open.c                         # openat, close
+src fs/read_write.c                   # read, write (rawmidi, PCM no-mmap de control)
+src fs/ioctl.c                        # ioctl: casi toda ALSA
+src fs/eventpoll.c                    # epoll_*: el PCM, el ctl y el rawmidi son pollables
+src fs/eventfd.c                      # eventfd2
+src fs/timerfd.c                      # timerfd_*: despertar por reloj en lugar de por período
+src fs/readdir.c                      # getdents64: listar /dev/snd
+src kernel/time/posix-timers.c        # clock_gettime, clock_nanosleep
+src arch/x86/kernel/sys_x86_64.c      # mmap: el buffer del PCM, status y control
+src mm/mmap.c                         # munmap
+src mm/mlock.c                        # mlockall, mlock2: sin fallos de página en el hilo de audio
+src kernel/sched/syscalls.c           # sched_setattr/getattr (FIFO, DEADLINE), sched_setaffinity
+src kernel/exit.c                     # exit_group
+
+syscall openat
+syscall close
+syscall read
+syscall write
+syscall ioctl
+syscall epoll_*
+syscall eventfd2
+syscall timerfd_*
+syscall getdents64
+syscall clock_gettime
+syscall clock_nanosleep
+syscall mmap
+syscall munmap
+syscall mlockall
+syscall mlock2
+syscall sched_setattr
+syscall sched_getattr
+syscall sched_setaffinity
+syscall sched_getaffinity
+syscall exit_group
+
+# ── Headers ───────────────────────────────────────────────────────────────
+tu sound/core/pcm_native.c            # sound/asound.h (PCM, ctl, rawmidi, UMP, timer, hwdep)
+tu sound/core/control.c               # sound/tlv.h (rangos en dB de los controles)
+tu sound/usb/fcp.c                    # sound/fcp.h (Focusrite Control Protocol, Scarlett 4ª gen)
+tu sound/usb/mixer_scarlett2.c        # sound/scarlett2.h (hwdep de scarlett2)
+tu fs/timerfd.c                       # linux/timerfd.h
+tu kernel/sched/syscalls.c            # linux/sched.h, linux/sched/types.h (struct sched_attr)
+tu mm/mlock.c                         # mman.h (MCL_*, MLOCK_ONFAULT)
+tu fs/eventfd.c                       # eventfd.h
+
+header include/uapi/asm-generic/ioctl.h
+header include/uapi/sound/asound.h
+header include/uapi/sound/tlv.h
+header include/uapi/sound/fcp.h
+header include/uapi/sound/scarlett2.h
+header include/uapi/asm-generic/fcntl.h       # O_RDWR, O_NONBLOCK, O_CLOEXEC
+header include/uapi/linux/fcntl.h             # AT_FDCWD
+header include/uapi/linux/eventpoll.h
+header include/uapi/linux/eventfd.h
+header include/uapi/linux/timerfd.h           # TFD_TIMER_ABSTIME
+header include/uapi/linux/time.h              # CLOCK_MONOTONIC, CLOCK_MONOTONIC_RAW
+header include/uapi/linux/time_types.h        # struct __kernel_timespec, __kernel_itimerspec
+header include/uapi/linux/sched.h             # SCHED_FIFO, SCHED_DEADLINE, SCHED_FLAG_*
+header include/uapi/linux/sched/types.h       # struct sched_attr
+header include/uapi/asm-generic/mman-common.h # PROT_*, MAP_*
+header include/uapi/asm-generic/mman.h        # MCL_CURRENT, MCL_FUTURE, MCL_ONFAULT
+header include/uapi/linux/mman.h              # MAP_SHARED (el buffer, el status y el control del PCM)
+header include/uapi/asm-generic/errno-base.h
+header include/uapi/asm-generic/errno.h       # EPIPE (xrun), ESTRPIPE (suspendido), EBADFD
+
+# ── Exclusiones ───────────────────────────────────────────────────────────
+# clone_args y CLONE_*: los hilos son de midland-kernel, no del framework de audio.
+exclude CLONE_*
+exclude clone_args
+
+# Sólo existen en la vista del kernel (igual que en el manifiesto de MidlandUI): asm-generic/fcntl.h
+# las define bajo `__BITS_PER_LONG == 32 || defined(__KERNEL__)`. Las encontró la verificación de constantes.
+exclude F_GETLK64
+exclude F_SETLK64
+exclude F_SETLKW64
+
+# Alias que cambian de valor según la vista (asound.h:315-324): el kernel los resuelve a *_NEW
+# (0x82000000/0x83000000) y userspace de 64 bits a *_OLD (0x80000000/0x81000000). En x86_64 el kernel
+# acepta los dos (sound/core/pcm_native.c:4055-4068), pero *_OLD se rechaza con no_compat_mmap. El
+# framework usa *_NEW, explícitos; el alias no se emite para que nadie dependa de la vista. Lo encontró la verificación de constantes.
+exclude SNDRV_PCM_MMAP_OFFSET_STATUS
+exclude SNDRV_PCM_MMAP_OFFSET_CONTROL
+
+# Los tipos compat de 32 bits (asound.h:504-560). En la vista del kernel, `__snd_pcm_mmap_status` es el
+# layout de 32 bits (40 bytes, __snd_timespec con __s32); en userspace de 64 bits el mismo nombre es un
+# alias de snd_pcm_mmap_status (56 bytes). Mismo nombre, dos layouts: no se emite. El framework usa
+# snd_pcm_mmap_status, snd_pcm_mmap_control y snd_pcm_sync_ptr, que coinciden en las dos vistas.
+# Lo mostró el control negativo de la verificación de layouts: `just uapi-layout` con este tipo agregado falla (56 vs 40).
+exclude __snd_pcm_mmap_status
+exclude __snd_pcm_mmap_control
+exclude __snd_pcm_sync_ptr
+exclude __snd_timespec
+exclude __SNDRV_PCM_IOCTL_SYNC_PTR
+exclude __SNDRV_PCM_IOCTL_SYNC_PTR64

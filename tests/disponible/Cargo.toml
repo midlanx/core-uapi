@@ -1,0 +1,19 @@
+[package]
+name = "midland-disponible"
+version = "0.0.0"
+edition = "2024"
+publish = false
+description = "PoC del @available: las syscalls posteriores a la v4.0 con su prueba, y su alternativa en un kernel viejo (simulado con seccomp)"
+
+# Fuera del workspace de la raíz (Cargo.toml de la raíz): consume lo que produce el generador.
+[workspace]
+
+[dependencies]
+midland-uapi = { path = "../../build/midland-uapi" }   # el generado (just crate)
+
+[profile.dev]
+panic = "abort"
+
+[profile.release]
+panic = "abort"
+opt-level = "s"

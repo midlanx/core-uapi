@@ -1,0 +1,240 @@
+# Manifiesto base de midland-uapi: lo que Midland usa del kernel. El generador (extractor/ y backend/) es genérico;
+# esto acota lo que emite. Si una pieza de MidlandUI necesita algo del kernel, se agrega acá y
+# se regenera: no se escribe a mano en Rust.
+#
+# Formato: una directiva por línea, `clave valor`. `#` comenta hasta el fin de línea.
+#   src     archivo .c del kernel que define syscalls; se compila con Kbuild y se lee con libclang
+#   syscall nombre (o patrón con `*`) de una syscall a emitir; tiene que estar en algún `src`
+#   tu      archivo .c del kernel que incluye los headers pedidos: aporta sus flags de Kbuild
+#           (los headers se leen en contexto del kernel, como los ve el kernel)
+#   header  header del kernel: se emiten sus #define enteros, sus ioctls y sus structs/unions
+#   exclude patrón (con `*`) de nombres de macros, ioctls o tipos que no se emiten
+#
+# Cambiar este archivo invalida lo extraído (`just uapi-ui` re-extrae; si no cambió, no).
+
+# ── Syscalls ──────────────────────────────────────────────────────────────
+src fs/open.c                         # openat, close
+src fs/read_write.c                   # read, write
+src fs/ioctl.c                        # ioctl
+src fs/eventpoll.c                    # epoll_*
+src fs/notify/inotify/inotify_user.c  # inotify_*
+src fs/readdir.c                      # getdents64
+src kernel/time/posix-timers.c        # clock_gettime, clock_nanosleep
+src mm/memfd.c                        # memfd_create
+src fs/fcntl.c                        # fcntl (sellos del memfd)
+src fs/eventfd.c                      # eventfd2
+# Threads de Midland sin libc (RFC 0001 §10, PoC 1): clone3, futex, rseq, mmap, TLS.
+src kernel/fork.c                     # clone3
+src kernel/exit.c                     # exit, exit_group
+src kernel/sys.c                      # gettid
+src kernel/futex/syscalls.c           # futex, futex_waitv
+src kernel/rseq.c                     # rseq
+src mm/mmap.c                         # munmap
+src mm/mprotect.c                     # mprotect
+src arch/x86/kernel/sys_x86_64.c      # mmap
+src arch/x86/kernel/process.c         # arch_prctl (ARCH_SET_FS: el TLS del thread principal)
+src kernel/sched/syscalls.c           # sched_yield
+# Plataforma <-> app (socketpair SEQPACKET + SCM_RIGHTS): seqpacket.rs
+src net/socket.c                      # socketpair, sendmsg, recvmsg
+
+syscall openat
+syscall close
+syscall read
+syscall write             # uinput: los tests inyectan eventos con write
+syscall ioctl
+syscall epoll_*
+syscall inotify_*
+syscall getdents64        # listar /dev/input (struct linux_dirent64 no es UAPI: la da el IR)
+syscall clock_gettime     # timestamps de los eventos (CLOCK_MONOTONIC) y latencia
+syscall clock_nanosleep   # esperas de los tests
+syscall memfd_create      # memoria anónima: el origen de un dma-buf por udmabuf
+syscall fcntl             # F_ADD_SEALS: udmabuf exige el memfd sellado contra achicarse
+syscall ftruncate         # el tamaño del memfd
+syscall eventfd2          # el ritmo de frames (ADR 0003 §4) y los avisos entre partes del bucle
+syscall clone3            # threads de Midland (RFC 0001 §10)
+syscall clone             # la alternativa de clone3 en kernels anteriores a 5.3 (el @available)
+syscall exit              # termina un thread (no el proceso)
+syscall exit_group        # termina el proceso
+syscall gettid
+syscall futex             # Mutex y join (CLONE_CHILD_CLEARTID)
+syscall futex_waitv       # esperar varios futex a la vez
+syscall rseq              # datos por CPU
+syscall mmap              # pilas, TLS y el asignador de Midland
+syscall munmap
+syscall mprotect          # página de guarda de la pila
+syscall pkey_alloc        # RFC 0004: las protection keys para el estado del allocator (PoC alloc_dueno)
+syscall pkey_mprotect
+syscall pkey_free
+syscall arch_prctl        # FS del thread principal
+syscall sched_yield
+syscall socketpair        # el canal app <-> plataforma: SOCK_SEQPACKET (fd 3 heredado)
+syscall sendmsg           # un datagrama con hasta un fd por SCM_RIGHTS
+syscall recvmsg           # lo recibe (MSG_CMSG_CLOEXEC)
+syscall getpid
+src drivers/char/random.c             # getrandom
+syscall getrandom         # el canario de la pila del principal (midland-kernel, init_main)
+header include/uapi/linux/random.h            # GRND_NONBLOCK
+# La plataforma lanza la app (contrato v0): clone3 sin CLONE_VM (fork), dup3 a los fds 3 y 4,
+# execve, y wait4 para levantar al hijo.
+src fs/exec.c                         # execve
+syscall execve
+src fs/file.c                         # dup3
+syscall dup3
+syscall close_range       # el hijo cierra todo lo que no sea 0-4 antes del execve
+src kernel/sys.c                      # prctl
+syscall prctl             # PR_SET_PDEATHSIG: la app muere si muere la plataforma
+header include/uapi/linux/prctl.h             # PR_SET_PDEATHSIG
+src kernel/signal.c                   # kill
+syscall kill              # la plataforma mata a una app colgada (que no suelta card0)
+header arch/x86/include/uapi/asm/signal.h     # SIGKILL
+# SIGRTMAX vale _NSIG, que en userspace no está definido (asm/signal.h:60, fuera de __KERNEL__): el
+# oráculo de C no lo puede evaluar. La plataforma no lo usa.
+exclude SIGRTMAX
+src kernel/exit.c                     # wait4
+syscall wait4
+header include/uapi/linux/wait.h              # WNOHANG, __WALL
+
+# ── Headers ───────────────────────────────────────────────────────────────
+tu drivers/input/evdev.c              # input.h, input-event-codes.h
+tu drivers/input/misc/uinput.c        # uinput.h
+tu drivers/gpu/drm/drm_ioctl.c        # drm.h, drm_mode.h (KMS y PRIME)
+tu drivers/dma-buf/dma-buf.c          # dma-buf.h
+tu drivers/dma-buf/sync_file.c        # sync_file.h
+tu drivers/dma-buf/udmabuf.c          # udmabuf.h
+tu mm/memfd.c                         # memfd.h
+tu fs/eventfd.c                       # eventfd.h
+tu kernel/fork.c                      # sched.h (clone_args, CLONE_*)
+tu kernel/futex/syscalls.c            # futex.h (FUTEX_*, struct futex_waitv)
+tu kernel/rseq.c                      # rseq.h (struct rseq)
+tu mm/mmap.c                          # mman.h (PROT_*, MAP_*)
+tu arch/x86/kernel/process.c          # asm/prctl.h (ARCH_SET_FS)
+
+header include/uapi/asm-generic/ioctl.h       # la codificación de _IOC (dir, tipo, nr, tamaño)
+header include/uapi/linux/input.h
+header include/uapi/linux/input-event-codes.h
+header include/uapi/linux/uinput.h            # dispositivos virtuales: las pruebas contra el kernel
+header include/uapi/asm-generic/fcntl.h       # O_RDONLY, O_NONBLOCK, O_CLOEXEC
+header include/uapi/linux/fcntl.h             # AT_FDCWD
+header include/uapi/linux/eventpoll.h         # EPOLLIN, EPOLL_CTL_ADD, struct epoll_event
+header include/uapi/linux/inotify.h           # IN_CREATE, IN_ATTRIB, struct inotify_event
+header include/uapi/linux/time.h              # CLOCK_MONOTONIC
+header include/uapi/asm-generic/errno-base.h  # EACCES, ENOENT, ENODEV…
+header include/uapi/asm-generic/errno.h       # EAGAIN está en errno-base; el resto acá
+header include/uapi/drm/drm.h                 # KMS y PRIME: GET_CAP, SET_CLIENT_CAP, master, PRIME_*, GEM_CLOSE
+header include/uapi/drm/drm_mode.h            # KMS: recursos, propiedades, ADDFB2, ATOMIC, dumb buffers
+header include/uapi/linux/dma-buf.h           # DmaBuf: EXPORT/IMPORT_SYNC_FILE, SYNC
+header include/uapi/linux/sync_file.h         # SyncFile: FILE_INFO, MERGE
+header include/uapi/linux/udmabuf.h           # un dma-buf sobre un memfd, sin GPU (las pruebas)
+header include/uapi/linux/memfd.h             # MFD_CLOEXEC, MFD_ALLOW_SEALING
+header include/uapi/linux/eventfd.h           # EFD_CLOEXEC, EFD_NONBLOCK, EFD_SEMAPHORE
+header include/uapi/linux/sched.h             # struct clone_args, CLONE_*
+header include/uapi/linux/futex.h             # FUTEX_*, struct futex_waitv
+header include/uapi/linux/rseq.h              # struct rseq
+header include/uapi/asm-generic/mman-common.h # PROT_*, MAP_*
+header include/uapi/linux/mman.h              # MAP_SHARED_VALIDATE…
+header arch/x86/include/uapi/asm/prctl.h      # ARCH_SET_FS
+
+# Force feedback: MidlandUI no lo usa. Los ioctls que lo toman como argumento (EVIOCSFF,
+# UI_BEGIN_FF_UPLOAD…) se emiten igual, con el tamaño como número.
+exclude ff_*
+exclude FF_*
+exclude uinput_ff_*
+
+# Sólo existen en la vista del kernel: asm-generic/fcntl.h las define bajo
+# `__BITS_PER_LONG == 32 || defined(__KERNEL__)`, y el fcntl de 64 bits no las acepta: fs/fcntl.c
+# las atiende sólo en fcntl64 (BITS_PER_LONG == 32) y en el camino compat de procesos de 32 bits.
+# Las encontró el oráculo (a), que compara
+# contra los headers instalados: `just uapi-ui-oracle`.
+exclude F_GETLK64
+exclude F_SETLK64
+exclude F_SETLKW64
+
+# Los envoltorios de DRM (`DRM_IOWR(nr,type)` → `_IOWR(DRM_IOCTL_BASE,nr,type)`): no son ioctls,
+# son la codificación. El extractor los expande dentro de cada DRM_IOCTL_* (macros.c,
+# ioctl_wrapper) y no los emite solos.
+exclude DRM_IO
+exclude DRM_IOR
+exclude DRM_IOW
+exclude DRM_IOWR
+
+# DRM: los ioctls que el kernel fijado ya no atiende. Están en drm.h, pero no tienen entrada en la
+# tabla de drivers/gpu/drm/drm_ioctl.c:645-747 (DRI1 legado: mapas, buffers, contextos, AGP,
+# scatter-gather, lock, DMA), o la entrada es drm_noop/drm_invalid_op. Llamarlos no hace nada o da
+# EINVAL: no se emiten.
+exclude DRM_IOCTL_AGP_*
+exclude DRM_IOCTL_*_CTX
+exclude DRM_IOCTL_*_BUFS
+exclude DRM_IOCTL_*_MAP
+exclude DRM_IOCTL_SG_*
+exclude DRM_IOCTL_IRQ_BUSID
+exclude DRM_IOCTL_MODESET_CTL
+exclude DRM_IOCTL_CONTROL
+exclude DRM_IOCTL_DMA
+exclude DRM_IOCTL_LOCK
+exclude DRM_IOCTL_UNLOCK
+exclude DRM_IOCTL_SET_UNIQUE
+exclude DRM_IOCTL_BLOCK
+exclude DRM_IOCTL_UNBLOCK
+exclude DRM_IOCTL_*_DRAW
+exclude DRM_IOCTL_FINISH
+exclude DRM_IOCTL_MODE_ATTACHMODE
+exclude DRM_IOCTL_MODE_DETACHMODE
+exclude DRM_IOCTL_GEM_CHANGE_HANDLE
+header include/uapi/asm-generic/socket.h      # SOL_SOCKET
+
+# ── RFC 0003 §1.1, PoC 5 (UI-10): el árbol en un memfd, y el kernel que detecta qué se escribió ──
+src mm/userfaultfd.c                          # userfaultfd (en el kernel 7.x vive en mm/, no en fs/)
+syscall userfaultfd                           # UFFD_USER_MODE_ONLY: sin privilegios (vm.unprivileged_userfaultfd = 0)
+header include/uapi/linux/userfaultfd.h       # UFFDIO_API, UFFDIO_REGISTER_MODE_WP, UFFDIO_WRITEPROTECT, UFFD_FEATURE_WP_ASYNC
+exclude uffd_msg                              # __packed con una unión alineada adentro: el backend la emite con #[repr(align)] y Rust lo rechaza (E0588). Con WP_ASYNC no se leen eventos del fd
+header include/uapi/linux/fs.h                # PAGEMAP_SCAN, struct pm_scan_arg, struct page_region, PAGE_IS_WRITTEN
+exclude FS_IOC_FIEMAP                         # su struct fiemap está en linux/fiemap.h, que fs.h no incluye: en C queda incompleto (el oráculo no compila)
+syscall getrusage                             # ru_minflt: los fallos de página menores de WP_ASYNC
+header include/uapi/linux/resource.h          # RUSAGE_SELF, struct rusage
+src security/landlock/syscalls.c              # landlock_*
+syscall landlock_*                            # el lector en un dominio de landlock no puede leer el pagemap de afuera
+header include/uapi/linux/landlock.h          # LANDLOCK_CREATE_RULESET_VERSION, struct landlock_ruleset_attr
+
+# ── RFC 0004 (la memoria): el allocator con dueño en Rust, guiado por TCMalloc y el kernel moderno ──
+src mm/madvise.c                              # madvise
+syscall madvise                               # MADV_FREE, MADV_HUGEPAGE, MADV_COLLAPSE, MADV_GUARD_INSTALL
+src kernel/sched/build_utility.c              # membarrier (membarrier.c va incluido acá, no se compila suelto)
+syscall membarrier                            # MEMBARRIER_CMD_PRIVATE_EXPEDITED_RSEQ: vaciar las cachés de otros hilos
+src mm/mseal.c                                # mseal
+syscall mseal                                 # sellar los datos del allocator
+header include/uapi/linux/membarrier.h        # MEMBARRIER_CMD_*
+header include/uapi/linux/auxvec.h            # AT_RSEQ_FEATURE_SIZE, AT_RSEQ_ALIGN: cómo registrar rseq con mm_cid
+header include/uapi/asm-generic/mman.h        # MAP_NORESERVE (la arena reserva 64 GiB sin comprometer memoria)
+
+# RFC 0004, PoC alloc_dueno: fijar los hilos de la medición a núcleos
+syscall sched_setaffinity
+# ── Tesis 00, R1-C (rust/tests/r1_hilos): despertar al motor desde el anillo ──
+src io_uring/io_uring.c                       # io_uring_setup, io_uring_enter
+syscall io_uring_setup                        # SINGLE_ISSUER, DEFER_TASKRUN, NO_SQARRAY
+syscall io_uring_enter                        # IORING_ENTER_GETEVENTS
+tu io_uring/io_uring.c                        # io_uring.h en el contexto del kernel
+header include/uapi/linux/io_uring.h          # struct io_uring_params, io_uring_sqe, io_uring_cqe, IORING_OP_FUTEX_WAITV
+# ── Tesis 00, R5-1: el reloj del vblank y dibujar justo a tiempo (rust/tests/r5_justo_a_tiempo) ──
+# CRTC_GET_SEQUENCE, CRTC_QUEUE_SEQUENCE y DROP_MASTER ya salen de drm.h (arriba).
+src fs/timerfd.c                              # timerfd_create, timerfd_settime
+syscall timerfd_create                        # despertar a una hora absoluta (TFD_TIMER_ABSTIME), contra clock_nanosleep
+syscall timerfd_settime
+header include/uapi/linux/timerfd.h           # TFD_TIMER_ABSTIME, TFD_CLOEXEC
+syscall sched_setattr                         # SCHED_FLAG_UTIL_CLAMP_MIN sin privilegio; ver si SCHED_DEADLINE lo pide
+syscall sched_getattr
+syscall sched_getaffinity
+header include/uapi/linux/sched/types.h       # struct sched_attr
+# ── RFC 0004, doc 31: de dónde salen los ns del allocator (ciclos, instrucciones y fallos de caché por par) ──
+src kernel/events/core.c                      # perf_event_open
+syscall perf_event_open                       # contadores de hardware del propio proceso, sólo espacio de usuario (perf_event_paranoid 2)
+header include/uapi/linux/perf_event.h        # struct perf_event_attr, PERF_COUNT_HW_*, PERF_EVENT_IOC_ENABLE/DISABLE/RESET
+# ── P1 del RAID del PoC: el reloj por el vDSO, sin libc (midland-kernel/src/vdso.rs) ──
+# La dirección del vDSO es AT_SYSINFO_EHDR del vector auxiliar (/proc/self/auxv); su ELF se recorre
+# con los tipos de linux/elf.h para encontrar __vdso_clock_gettime@LINUX_2.6.
+tu fs/binfmt_elf.c                            # linux/elf.h y asm/auxvec.h en el contexto del kernel
+header arch/x86/include/uapi/asm/auxvec.h     # AT_SYSINFO_EHDR
+header include/uapi/linux/elf.h               # Elf64_Ehdr, Elf64_Phdr, Elf64_Dyn, Elf64_Sym, Elf64_Verdef, PT_*, DT_*, STT_*, STB_*
+# AT_VECTOR_SIZE_ARCH vale 3 en la vista del kernel (allyesconfig: __KERNEL__ con IA32_EMULATION) y 2 en
+# userspace (asm/auxvec.h:14-18): es el tamaño del ARCH_DLINFO del kernel, no un dato del auxv que lee
+# userspace. Lo encontró el oráculo (a). Midland no lo usa.
+exclude AT_VECTOR_SIZE_ARCH

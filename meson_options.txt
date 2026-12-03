@@ -1,0 +1,3 @@
+# auto: si está el kernel fijado (linux/), lo extrae y genera el crate; si no, sólo compila el extractor y el backend
+# (lo que hace el CI). enabled: el kernel es obligatorio. disabled: nunca lo toca.
+option('extraer', type: 'feature', value: 'auto', description: 'extraer la UAPI del kernel fijado y generar el crate')

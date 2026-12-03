@@ -1,0 +1,9 @@
+# linux: el kernel fijado, del que el generador lee los headers. `update = none`: Cargo y SwiftPM bajan los
+# submódulos de una dependencia git, y quien sólo usa midland-uapi no tiene que bajar el kernel (PoC de
+# estructura §1.2). Lo baja `just kernel`, con --checkout.
+[submodule "linux"]
+	path = linux
+	url = https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git
+	shallow = true
+	ignore = dirty
+	update = none
