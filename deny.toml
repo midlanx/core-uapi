@@ -1,6 +1,6 @@
 # La regla dura de Midland para Rust: sin glibc ni ninguna libc en el código de Midland, ni de forma transitiva
-# (CLAUDE.md, "Reglas duras"). cargo deny la verifica sobre cada paquete del repo: el workspace de la raíz (el
-# generador, herramienta del host) y los de tests/.
+# (CLAUDE.md, "Reglas duras"). cargo deny la verifica sobre cada paquete del repo, corrido desde la raíz: el de la
+# raíz (el generador, herramienta del host), el crate (midland-uapi/) y los de tests/.
 [graph]
 all-features = true
 

@@ -105,5 +105,6 @@ Package.resolved
 *.pem
 *.key
 
-# ── midland-uapi: lo produce el generador (build/), no se versiona ──
-/midland-uapi/
+# ── midland-uapi: el crate vive en midland-uapi/; lo que sale del IR lo escribe el generador en src/gen/, que no se
+# versiona ──
+/midland-uapi/src/gen/

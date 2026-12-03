@@ -1,4 +1,4 @@
-//! Recursos con dueño: el fd. ESCRITO A MANO (plantilla del backend).
+//! Recursos con dueño: el fd. Escrito a mano: no sale del IR.
 //!
 //! El IR dice QUÉ syscalls crean, prestan o consumen un fd (extraído de los cuerpos
 //! del kernel). Este archivo dice CÓMO se representa eso en Rust: `OwnedFd` se cierra
@@ -18,7 +18,11 @@ impl Errno {
 /// Traduce el retorno crudo del kernel: [-4095, -1] es error.
 #[inline(always)]
 pub fn check(r: isize) -> Result<usize, Errno> {
-    if (-4095..0).contains(&r) { Err(Errno((-r) as u16)) } else { Ok(r as usize) }
+    if (-4095..0).contains(&r) {
+        Err(Errno((-r) as u16))
+    } else {
+        Ok(r as usize)
+    }
 }
 
 /// Un fd del que este valor es dueño. Se cierra al salir de scope, una sola vez.
@@ -39,7 +43,10 @@ impl OwnedFd {
     }
 
     pub fn borrow(&self) -> BorrowedFd<'_> {
-        BorrowedFd { fd: self.fd, _owner: PhantomData }
+        BorrowedFd {
+            fd: self.fd,
+            _owner: PhantomData,
+        }
     }
 
     /// Entrega el número sin cerrarlo (lo usa la syscall que lo consume).
@@ -54,7 +61,7 @@ impl OwnedFd {
     /// Cierra y devuelve el error, para quien quiera saberlo. `Drop` no tiene a quién dárselo.
     pub fn close(self) -> Result<(), Errno> {
         let fd = self.into_raw();
-        // El número de close sale del IR (ver crate::nr).
+        // El número de close sale del IR (crate::nr, en src/gen/meta.rs).
         check(unsafe { crate::arch::syscall1(crate::nr::CLOSE, fd as u32 as usize) } as isize).map(|_| ())
     }
 }
@@ -82,7 +89,10 @@ impl BorrowedFd<'_> {
     /// # Safety
     /// `fd` tiene que estar abierto mientras se use el préstamo.
     pub const unsafe fn borrow_raw(fd: i32) -> BorrowedFd<'static> {
-        BorrowedFd { fd, _owner: PhantomData }
+        BorrowedFd {
+            fd,
+            _owner: PhantomData,
+        }
     }
 
     pub fn as_raw(&self) -> i32 {
