@@ -29,9 +29,9 @@ un workspace de un solo crate?"; Meson sólo envolvía comandos de cargo una vez
   generado y compilan para el target propio.
 - **Lo de Vulkan queda tal cual** (`src/bin/vulkan.rs`, `src/bin/vk_oracle.rs`, `manifest/midland-vk.manifest`;
   William: "vulkan aun no se toca queda roto"). Compila, pero no está en las pruebas. **Abierto:** dónde va
-  `midland-vk.manifest`. Es una entrada del generador, como una feature (audio…), pero Vulkan no es UAPI del kernel
-  (`vulkan_core.h` es una API de userspace). Queda acá mientras se decide (William, 2026-12-02: "por ahora dejalo aca
-  mientras decidimos").
+  `midland-vk.manifest`. William, 2026-12-02: "el manifiesto de midland-vk.manifest debiera estar en generator, no? y
+  ser una feature de la uapi. como audio.. u el resto. pero es interesante por que vulkan no hace parte de la uapi. por
+  ahora dejalo aca mientras decidimos".
 
 **Medido el 2026-12-02:** el crate generado con `quote`/`syn`/`prettyplease` es igual, como árbol de sintaxis, al que
 generaba el backend de texto anterior, en los 7 archivos (~122.000 tokens); sólo cambian los textos de doc y las comas
