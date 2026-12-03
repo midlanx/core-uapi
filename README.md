@@ -1,19 +1,19 @@
-# midland2/core/uapi
+# core-uapi
 
-`midland-uapi`: la UAPI del kernel de Linux en Rust (syscalls, ioctls, constantes y layouts), `no_std` y sin libc,
-generada desde el kernel fijado (el submódulo `linux`) y los manifiestos (`manifest/`). Este repo tiene el generador:
-`extractor/` (C23 con libclang, con Meson) y `backend/` (Rust, con Cargo). El crate no se versiona: lo genera Meson en
-`build/midland-uapi` y lo publica el CI en el Package Registry de GitLab.
+`midland-uapi`: la UAPI del kernel de Linux en Rust (syscalls, ioctls, constantes y layouts), `no_std` y sin libc.
+
+El crate se genera desde el **IR** que publica [core-generator](https://github.com/midlanx/core-generator)
+(`UAPI.merged.json`). Este repo no lee el kernel: sólo el IR. `backend/` (Rust) arma cada archivo del crate con
+`quote`, lo valida con `syn` y lo escribe con `prettyplease`.
 
 **Para entender la UAPI** (syscalls, ioctls, layouts, fds con dueño, cómo se genera el crate y el @available), con
 diagramas animados: [La UAPI de Linux, con plastilina](https://claude.ai/artifact/7CibXBbmzFywHCrYHf3sJy). Es privada:
 se comparte desde su menú Share.
 
 ```bash
-git submodule update --init --checkout --depth 1 linux
-CC=clang meson setup build
-meson compile -C build        # el crate
+meson setup build -Dir=/ruta/a/UAPI.merged.json
+meson compile -C build        # el crate, en build/midland-uapi
 meson test -C build           # las pruebas
 ```
 
-Ver `CLAUDE.md`: el árbol `~/midland2`, las pruebas, el @available y GitLab Flow.
+Ver `CLAUDE.md`.

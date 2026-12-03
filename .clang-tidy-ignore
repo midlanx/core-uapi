@@ -1,2 +1,0 @@
-# Fuera del lint: vulkan.c (midland-vk-extract) no es parte del extractor de la UAPI del kernel.
-extractor/src/vulkan.c
