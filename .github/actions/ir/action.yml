@@ -1,0 +1,22 @@
+# El IR fijado en ir.toml: baja UAPI.merged.json de la Release pública de core-generator (sin token) y verifica su
+# sha256 (bajar.sh, el mismo script que se corre en local). Si el pin está pendiente, la descarga falla o el sha256 no
+# coincide, el paso falla. Corre dentro de la imagen rust:1.98.1-slim-trixie, que no trae curl.
+name: ir
+description: El IR fijado en ir.toml, verificado por sha256
+inputs:
+  destino:
+    description: dónde dejar UAPI.merged.json
+    required: false
+    default: UAPI.merged.json
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        DESTINO: ${{ inputs.destino }}
+      run: |
+        if ! command -v curl >/dev/null; then
+          apt-get update -qq >/dev/null
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends curl ca-certificates >/dev/null
+        fi
+        bash "$GITHUB_ACTION_PATH/bajar.sh" "$DESTINO"

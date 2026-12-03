@@ -1,0 +1,102 @@
+# CI de core-uapi: en cada PR, que el generador esté sano y que el crate que sale del IR fijado (ir.toml) compile, pase
+# sus pruebas y se pueda empaquetar. Corre sólo en el PR: el ruleset de main exige la rama al día con main, así que lo
+# que el PR prueba es exactamente lo que queda en main; el merge no lo repite (dispara sólo el CD, y sólo si cambió la
+# versión de midland-uapi/Cargo.toml). El secret scanning lo hace GitHub (push protection), sin job.
+#
+# Todos corren en la imagen de Rust 1.98.1 (rust-toolchain.toml) sobre Debian trixie, como core-generator.
+name: ci
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+# bash con pipefail (`bash --noprofile --norc -eo pipefail`): un fallo antes de un `| tee` hace fallar el paso.
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # El generador (el paquete de la raíz): formato, lints y su cargo test (rellena una copia del crate desde
+  # tests/fixture-v1.json y la compila; no necesita el IR real).
+  generador-fmt-clippy-test:
+    runs-on: ubuntu-24.04
+    container: docker.io/library/rust:1.98.1-slim-trixie
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            /usr/local/cargo/registry
+            /usr/local/cargo/git
+          key: cargo-${{ hashFiles('**/Cargo.lock') }}
+      - run: rustup component add rustfmt clippy
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: cargo test --locked
+
+  # La regla dura de Rust: ninguna libc en el generador, ni transitiva (deny.toml). La del crate y la de tests/ van en
+  # crate-generado, que es donde existe el crate generado.
+  cargo-deny-sin-libc:
+    runs-on: ubuntu-24.04
+    container: docker.io/library/rust:1.98.1-slim-trixie
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            /usr/local/cargo/registry
+            /usr/local/cargo/git
+          key: cargo-${{ hashFiles('**/Cargo.lock') }}
+      - uses: ./.github/actions/cargo-deny
+      - run: cargo deny --manifest-path Cargo.toml check bans
+
+  # El crate desde el IR fijado (.github/actions/crate): baja el IR de ir.toml y verifica su sha256, genera src/gen/,
+  # clippy del crate (sin features, cada una, todas), tests/hello, tests/hello con compile_fail_demo (tiene que fallar
+  # con E0382), tests/disponible, cargo deny del crate y de tests/, y cargo publish --dry-run. Instala git para que el
+  # checkout sea un clon (cargo package mira el estado de git) y curl para el IR.
+  crate-generado:
+    runs-on: ubuntu-24.04
+    container: docker.io/library/rust:1.98.1-slim-trixie
+    steps:
+      - run: apt-get update -qq >/dev/null && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends git curl ca-certificates >/dev/null
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: git config --global --add safe.directory "$PWD"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            /usr/local/cargo/registry
+            /usr/local/cargo/git
+          key: cargo-${{ hashFiles('**/Cargo.lock') }}
+      - uses: ./.github/actions/crate
+
+  # En el PR, sólo un aviso: no todo PR sube la versión. La versión del crate es la `version` de
+  # midland-uapi/Cargo.toml, X.Y.Z o X.Y.Z-rc.N; el aviso dice si su tag ya existe.
+  version:
+    runs-on: ubuntu-24.04
+    container: docker.io/library/rust:1.98.1-slim-trixie
+    continue-on-error: true
+    steps:
+      - run: apt-get update -qq >/dev/null && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends git ca-certificates >/dev/null
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - run: |
+          git config --global --add safe.directory "$PWD"
+          v=$(sed -n '/^\[package\]/,/^\[/{s/^version *= *"\(.*\)" *$/\1/p}' midland-uapi/Cargo.toml)
+          [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]] || { echo "::error::la versión '$v' de midland-uapi/Cargo.toml no es X.Y.Z ni X.Y.Z-rc.N"; exit 1; }
+          ultimo=$(git tag -l 'v[0-9]*' | sort -V | tail -1 || true)
+          echo "último tag: ${ultimo:-ninguno}"
+          if git rev-parse -q --verify "refs/tags/v$v" >/dev/null; then
+            echo "::error::v$v ya existe: para publicar, subí la version de midland-uapi/Cargo.toml en este PR."; exit 1
+          else
+            echo "::notice::midland-uapi/Cargo.toml está en v$v, sin tag todavía: si este PR cambia midland-uapi/Cargo.toml, al unirlo el CD la publica (con la aprobación de release)."
+          fi

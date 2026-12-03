@@ -1,0 +1,15 @@
+# El IR que usa core-uapi: una Release de core-generator (su tag) y el sha256 de su UAPI.merged.json.
+#
+# El CI y el CD bajan ese asset de la Release pública
+# (https://github.com/midlanx/core-generator/releases/download/<release>/UAPI.merged.json, sin token) con
+# .github/actions/ir/bajar.sh y verifican el sha256: si no coincide, fallan. El crate que se publica sale de este IR y
+# de ningún otro. Cambiar de IR es un PR que cambia las dos líneas: la release y el sha256 de su UAPI.merged.json
+# (`sha256sum UAPI.merged.json`, o el SHA256SUMS de la misma Release).
+#
+# Una línea por clave, `clave = "valor"`: bajar.sh lo lee con sed, sin un parser de TOML.
+
+release = "v0.1.0-rc.1"
+
+# Pendiente: la Release v0.1.0-rc.1 de core-generator no existía el 2026-12-03 (`gh release view v0.1.0-rc.1 --repo
+# midlanx/core-generator`: "release not found"). Hasta fijarlo, bajar.sh falla a propósito con "falta fijar el sha256".
+sha256 = "PENDIENTE"
