@@ -62,12 +62,13 @@ jobs:
   # El crate desde el IR fijado (.github/actions/crate): baja el IR de ir.toml y verifica su sha256, genera src/gen/,
   # clippy del crate (sin features, cada una, todas), tests/hello, tests/hello con compile_fail_demo (tiene que fallar
   # con E0382), tests/disponible, cargo deny del crate y de tests/, y cargo publish --dry-run. Instala git para que el
-  # checkout sea un clon (cargo package mira el estado de git) y curl para el IR.
+  # checkout sea un clon (cargo package mira el estado de git), curl para el IR y lld: el target propio enlaza con
+  # ld.lld (targets/x86_64-unknown-linux-midland.json), que la imagen no trae (el de Debian trixie, LLD 19).
   crate-generado:
     runs-on: ubuntu-24.04
     container: docker.io/library/rust:1.98.1-slim-trixie
     steps:
-      - run: apt-get update -qq >/dev/null && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends git curl ca-certificates >/dev/null
+      - run: apt-get update -qq >/dev/null && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends git curl ca-certificates lld >/dev/null
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: git config --global --add safe.directory "$PWD"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

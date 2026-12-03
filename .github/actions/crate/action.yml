@@ -2,7 +2,8 @@
 # y se prueba todo lo que depende del crate generado. Lo usan el CI (job crate-generado) y el CD (job generar): el
 # crate que se publica pasó por las mismas pruebas que el PR.
 #
-# Pide el repo ya clonado con git (el job instala git antes del checkout) y corre en la imagen rust:1.98.1-slim-trixie.
+# Pide el repo ya clonado con git y lld instalado (el job instala git, curl y lld antes del checkout) y corre en la
+# imagen rust:1.98.1-slim-trixie.
 # tests/hello y tests/disponible se corren desde su carpeta: así cargo lee su .cargo/config.toml (el target propio y
 # build-std), que pide RUSTC_BOOTSTRAP=1 y rust-src.
 name: crate

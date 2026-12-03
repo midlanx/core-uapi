@@ -8,8 +8,7 @@
 #
 # Una línea por clave, `clave = "valor"`: bajar.sh lo lee con sed, sin un parser de TOML.
 
+# v0.1.0-rc.1: la primera Release de core-generator, con `desde` (que el generador exige). sha256 medido el 2026-12-03
+# bajándolo de la Release pública; coincide con su SHA256SUMS.
 release = "v0.1.0-rc.1"
-
-# Pendiente: la Release v0.1.0-rc.1 de core-generator no existía el 2026-12-03 (`gh release view v0.1.0-rc.1 --repo
-# midlanx/core-generator`: "release not found"). Hasta fijarlo, bajar.sh falla a propósito con "falta fijar el sha256".
-sha256 = "PENDIENTE"
+sha256 = "8485c7192661075588db56c31fee6aef0b52f507f7d95a4c924bc719df827122"

@@ -128,14 +128,73 @@ la `version` de `midland-uapi/Cargo.toml` regenera esos locks con cargo
 El repo vive en [github.com/midlanx/core-uapi](https://github.com/midlanx/core-uapi). Arrancó el 2026-12-02 sin la
 historia de GitLab (William: "van sin historia. empiezan como están ahora los repos").
 
-- `main` protegida: todo entra por PR; nadie hace push directo ni force push. **Los PR los une William**, nunca un
-  agente.
+**GitHub Flow**, como core-generator:
+- `main` protegida: todo entra por PR con el CI en verde; nadie hace push directo ni force push. **Los PR los une
+  William**, nunca un agente. Lo que entra a `main` es publicable.
 - Una rama por cambio, desde `main`, con nombre `tipo/descripcion`, y un PR. Commits y títulos de PR con Conventional
   Commits.
 - La versión del crate tiene una sola fuente: la `version` de `midland-uapi/Cargo.toml` (el archivo `VERSION` ya no
-  existe).
+  existe), `X.Y.Z` o `X.Y.Z-rc.N` para un release candidate. **Publicar es subir esa versión en un PR.**
 
-El CI/CD de este repo está pendiente.
+**El IR, fijado (`ir.toml`):** el crate sale de una Release concreta de core-generator, no de "la última". `ir.toml`
+tiene dos líneas, `release = "vX.Y.Z"` (el tag de la Release de core-generator) y `sha256 = "…"` (el de su
+`UAPI.merged.json`). `.github/actions/ir/bajar.sh [DESTINO]` lo baja de la Release pública
+(`https://github.com/midlanx/core-generator/releases/download/<release>/UAPI.merged.json`, sin token) y falla si el
+sha256 no coincide, si la descarga falla o si el pin no es un sha256 de 64 hex ("falta fijar el sha256"). Cambiar de
+IR es un PR que cambia las dos líneas. Hoy: `v0.1.0-rc.1` (la primera Release, con `desde`), sha256 `8485c719…7122`,
+medido el 2026-12-03 bajándolo de la Release pública (coincide con su `SHA256SUMS`). En local, desde la raíz:
+
+```bash
+.github/actions/ir/bajar.sh target/ir/UAPI.merged.json
+cargo run --release --locked -- target/ir/UAPI.merged.json midland-uapi
+# con un IR local en vez de la Release: otro pin y de dónde bajarlo (curl lee file://)
+IR_PIN=/tmp/pin.toml IR_BASE_URL=file:///ruta/a/build-ir .github/actions/ir/bajar.sh target/ir/UAPI.merged.json
+```
+
+**El CI** (`.github/workflows/ci.yml`) corre **sólo en los PR**: el ruleset de `main` exige la rama al día con `main`,
+así que el PR prueba exactamente lo que queda en `main` y el merge no lo repite. Imagen
+`docker.io/library/rust:1.98.1-slim-trixie` (Rust de `rust-toolchain.toml`), bash con pipefail, `contents: read`.
+Jobs:
+- `generador-fmt-clippy-test`: `cargo fmt --check`, `cargo clippy --all-targets --locked -- -D warnings` y
+  `cargo test --locked` del generador.
+- `cargo-deny-sin-libc`: `cargo deny check bans` del generador (cargo-deny 0.22.2, cacheado:
+  `.github/actions/cargo-deny`).
+- `crate-generado` (`.github/actions/crate`): baja el IR fijado y verifica su sha256, genera `src/gen/`, clippy de
+  `midland-uapi/` sin features, con cada una y con todas; `tests/hello`; `tests/hello` con `compile_fail_demo`, que
+  **tiene que fallar y sólo por E0382** (lo mira en el log: si falla por otra cosa, como un linker que falta, el job
+  falla); `tests/disponible`; `cargo deny` del crate, hello y disponible; y `cargo publish --dry-run --allow-dirty`.
+  Instala `git` (el checkout como clon), `curl` (el IR) y `lld`: el target propio enlaza con `ld.lld`, que la imagen
+  no trae (el de Debian trixie es LLD 19; en la máquina de William, 23).
+- `version` (aviso, `continue-on-error`): la `version` de `midland-uapi/Cargo.toml` con formato `X.Y.Z` o
+  `X.Y.Z-rc.N`, y si su tag `vX.Y.Z` ya existe.
+
+**El CD** (`.github/workflows/cd.yml`) corre **sólo cuando un push a `main` cambia `midland-uapi/Cargo.toml`**
+(`paths`), o a mano (`workflow_dispatch`: genera y prueba en cualquier rama y deja el `.crate` como artifact, sin
+publicar). Jobs:
+- `preparar`: lee la `version` de `midland-uapi/Cargo.toml`; publica sólo si es un push a `main` y el tag `vX.Y.Z` no
+  existe (un cambio del Cargo.toml que no sube la versión no publica).
+- `generar`: lo mismo que `crate-generado` (la misma action), `cargo package`, y sube como artifact `crate` el
+  `.crate`, su `SHA256SUMS` y el `src/gen/` con que se armó.
+- `publicar`, con **`environment: release`** (la aprobación de William): desde el mismo commit y con ese `src/gen/`,
+  vuelve a empaquetar y exige el mismo `.crate` byte a byte (`cargo package` es determinista: medido el 2026-12-03,
+  dos empaquetados con `src/gen/` regenerado dan el mismo sha256), y `cargo publish` a crates.io.
+- `release`: después de crates.io, el tag `vX.Y.Z` sobre el commit del push y la GitHub Release con el `.crate` y
+  `SHA256SUMS`, con notas generadas; `X.Y.Z-rc.N` sale como pre-release. **El crate va primero:** una versión
+  publicada en crates.io no se puede volver a subir, así que el tag y la Release quedan sólo si crates.io la aceptó.
+  Si `release` falla, se reintenta ese job solo.
+
+**El token de crates.io:** la primera publicación de un crate nuevo no puede usar Trusted Publishing (el crate tiene
+que existir en crates.io para configurarlo), así que va con el secreto **`CARGO_REGISTRY_TOKEN` del environment
+`release`**. Si el secreto existe, se usa; si no, `publicar` usa **Trusted Publishing** (OIDC, `id-token: write`):
+`rust-lang/crates-io-auth-action` cambia el token OIDC del job por uno de crates.io de corta duración y lo revoca al
+terminar. Esa action está permitida en la org: la org deja actions de GitHub y de publishers verificados
+(`gh api orgs/midlanx/actions/permissions/selected-actions`: `verified_allowed: true`, medido el 2026-12-03), y
+`rust-lang` es publisher verificado en el Marketplace ("Manually verified", medido el mismo día). Para pasar a Trusted
+Publishing después de la primera versión: en crates.io, en el crate, agregar el publisher de GitHub (`midlanx` /
+`core-uapi`, workflow `cd.yml`, environment `release`) y borrar el secreto del environment.
+
+Los secretos los vigila el secret scanning de GitHub. Las actions van fijadas por SHA (la org lo exige);
+Dependabot (`.github/dependabot.yml`) propone las actualizaciones de las actions y de Cargo.
 
 ## Convenciones
 
