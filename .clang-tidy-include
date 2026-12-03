@@ -1,2 +1,0 @@
-# clang-tidy (meson: ninja clang-tidy) sólo sobre el extractor.
-extractor/**/*
