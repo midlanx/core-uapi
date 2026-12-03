@@ -9,6 +9,41 @@
   "path": "generator/manifest/midland-ui.manifest",
   "sha256": "0000000000000000000000000000000000000000000000000000000000000001"
  },
+ "features": [
+  {
+   "name": "audio",
+   "manifest": {
+    "path": "../manifest/features/audio.manifest",
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000002"
+   },
+   "items": {}
+  },
+  {
+   "name": "senales",
+   "manifest": {
+    "path": "../manifest/features/senales.manifest",
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000003"
+   },
+   "items": {}
+  },
+  {
+   "name": "wayland",
+   "manifest": {
+    "path": "../manifest/features/wayland.manifest",
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000004"
+   },
+   "items": {}
+  }
+ ],
+ "disponibilidad": {
+  "piso": "4.0",
+  "versiones": [
+   "4.0",
+   "4.3",
+   "4.4",
+   "4.16"
+  ]
+ },
  "extractor": {
   "libclang": "fixture",
   "sources": [
@@ -272,6 +307,116 @@
      "flags": []
     }
    ]
+  },
+  {
+   "name": "membarrier",
+   "nr": 324,
+   "noreturn": false,
+   "source": {
+    "file": "kernel/sched/membarrier.c",
+    "line": 621
+   },
+   "returns": {
+    "c": "long",
+    "new_fd": false,
+    "may_return_fd": false,
+    "creates_fd": false
+   },
+   "params": [
+    {
+     "name": "cmd",
+     "type": {
+      "kind": "int",
+      "c": "int",
+      "size": 4,
+      "signed": true
+     },
+     "direction": "value",
+     "flags": []
+    },
+    {
+     "name": "flags",
+     "type": {
+      "kind": "int",
+      "c": "unsigned int",
+      "size": 4,
+      "signed": false
+     },
+     "direction": "value",
+     "flags": []
+    },
+    {
+     "name": "cpu_id",
+     "type": {
+      "kind": "int",
+      "c": "int",
+      "size": 4,
+      "signed": true
+     },
+     "direction": "value",
+     "flags": []
+    }
+   ],
+   "desde": "4.3",
+   "sondeo": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "mlock2",
+   "nr": 325,
+   "noreturn": false,
+   "source": {
+    "file": "mm/mlock.c",
+    "line": 655
+   },
+   "returns": {
+    "c": "long",
+    "new_fd": false,
+    "may_return_fd": false,
+    "creates_fd": false
+   },
+   "params": [
+    {
+     "name": "start",
+     "type": {
+      "kind": "int",
+      "c": "unsigned long",
+      "size": 8,
+      "signed": false
+     },
+     "direction": "value",
+     "flags": []
+    },
+    {
+     "name": "len",
+     "type": {
+      "kind": "int",
+      "c": "size_t",
+      "size": 8,
+      "signed": false
+     },
+     "direction": "value",
+     "flags": []
+    },
+    {
+     "name": "flags",
+     "type": {
+      "kind": "int",
+      "c": "int",
+      "size": 4,
+      "signed": true
+     },
+     "direction": "value",
+     "flags": []
+    }
+   ],
+   "gate": [
+    "audio"
+   ],
+   "desde": "4.4"
   }
  ],
  "types": [
@@ -371,6 +516,19 @@
   }
  ],
  "constants": [
+  {
+   "name": "MEMBARRIER_CMD_GLOBAL",
+   "value": 1,
+   "unsigned": false,
+   "size": 4,
+   "c": "( 1 << 0 )",
+   "header": "include/uapi/linux/membarrier.h",
+   "line": 314,
+   "gate": [
+    "audio"
+   ],
+   "desde": "4.16"
+  },
   {
    "name": "_IOC_NRBITS",
    "value": 8,

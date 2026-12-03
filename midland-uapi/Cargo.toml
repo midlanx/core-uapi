@@ -1,0 +1,22 @@
+[package]
+name = "midland-uapi"
+# La versión del crate tiene una sola fuente: este archivo.
+version = "0.1.0"
+edition = "2024"
+description = "La UAPI del kernel de Linux para Midland: syscalls, ioctls, constantes y layouts, no_std y sin libc"
+license = "MPL-2.0"
+repository = "https://github.com/midlanx/core-uapi"
+keywords = ["linux", "kernel", "uapi", "syscall", "no-std"]
+categories = ["os::linux-apis", "no-std", "external-ffi-bindings"]
+# src/gen/ lo escribe el generador y está en el .gitignore: sin `include`, `cargo package` lo dejaría afuera.
+include = ["Cargo.toml", "src/**/*.rs"]
+
+# Un paquete aparte del generador (el de la raíz), sin workspace: cargo no busca un workspace en la raíz porque el
+# Cargo.toml de la raíz no tiene `[workspace]`.
+
+# Una por manifiesto además del base: lo que sólo pide ese manifiesto va bajo su cfg. El generador falla si el IR trae
+# una feature que no está acá, o si acá hay una que el IR no trae.
+[features]
+audio = []
+senales = []
+wayland = []

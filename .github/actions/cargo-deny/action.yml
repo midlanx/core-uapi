@@ -1,0 +1,14 @@
+# cargo-deny 0.22.2, cacheado (compilarlo tarda; con la caché es un archivo). Como en core-generator.
+name: cargo-deny
+description: cargo-deny 0.22.2 en /usr/local/cargo/bin, cacheado
+runs:
+  using: composite
+  steps:
+    - id: deny-cache
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: /usr/local/cargo/bin/cargo-deny
+        key: cargo-deny-0.22.2
+    - if: steps.deny-cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: cargo install --locked cargo-deny@0.22.2

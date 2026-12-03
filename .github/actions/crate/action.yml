@@ -1,0 +1,92 @@
+# El crate desde el IR fijado: baja el IR de ir.toml (verificado por sha256), el generador rellena midland-uapi/src/gen/
+# y se prueba todo lo que depende del crate generado. Lo usan el CI (job crate-generado) y el CD (job generar): el
+# crate que se publica pasó por las mismas pruebas que el PR.
+#
+# Pide el repo ya clonado con git y lld instalado (el job instala git, curl y lld antes del checkout) y corre en la
+# imagen rust:1.98.1-slim-trixie.
+# tests/hello y tests/disponible se corren desde su carpeta: así cargo lee su .cargo/config.toml (el target propio y
+# build-std), que pide RUSTC_BOOTSTRAP=1 y rust-src.
+name: crate
+description: Genera midland-uapi/src/gen/ desde el IR fijado y prueba el crate
+runs:
+  using: composite
+  steps:
+    - name: rust-src y clippy
+      shell: bash
+      run: rustup component add rust-src clippy
+
+    - name: IR fijado (ir.toml)
+      uses: ./.github/actions/ir
+      with:
+        destino: target/ir/UAPI.merged.json
+
+    - name: generar midland-uapi/src/gen/
+      shell: bash
+      run: cargo run --release --locked -- target/ir/UAPI.merged.json midland-uapi
+
+    # Sin features, cada feature sola y todas: un ítem bajo un cfg que use algo de otra feature rompe sólo en una.
+    - name: clippy del crate (sin features, cada una, todas)
+      shell: bash
+      working-directory: midland-uapi
+      run: |
+        cargo clippy --all-targets --locked -- -D warnings
+        features=$(sed -n '/^\[features\]/,/^\[/{s/^\([A-Za-z0-9_-]*\) *=.*/\1/p}' Cargo.toml)
+        [[ -n "$features" ]] || { echo "::error::no leí ninguna feature de midland-uapi/Cargo.toml"; exit 1; }
+        for f in $features; do
+          echo "--- feature $f"
+          cargo clippy --all-targets --locked --no-default-features --features "$f" -- -D warnings
+        done
+        cargo clippy --all-targets --locked --all-features -- -D warnings
+
+    - name: tests/hello
+      shell: bash
+      working-directory: tests/hello
+      env:
+        RUSTC_BOOTSTRAP: "1"
+      run: cargo run --release --locked
+
+    # Tiene que fallar, y sólo por E0382 (usar un fd ya entregado a close): si falla por otra cosa, la prueba no prueba
+    # lo que dice.
+    - name: tests/hello con compile_fail_demo (tiene que fallar con E0382)
+      shell: bash
+      working-directory: tests/hello
+      env:
+        RUSTC_BOOTSTRAP: "1"
+        CARGO_TERM_COLOR: never
+      run: |
+        log=$(mktemp)
+        if cargo build --release --locked --features compile_fail_demo >"$log" 2>&1; then
+          cat "$log"; echo "::error::compile_fail_demo compiló: tenía que fallar con E0382"; exit 1
+        fi
+        cat "$log"
+        codigos=$(grep -oE '^error\[E[0-9]+\]' "$log" | sort -u | tr '\n' ' ')
+        otros=$(grep -E '^error' "$log" | grep -vE '^error\[E0382\]|^error: could not compile' || true)
+        if [[ "$codigos" != "error[E0382] " || -n "$otros" ]]; then
+          echo "::error::compile_fail_demo falló, pero no sólo por E0382: códigos '${codigos}', otros errores: ${otros}"; exit 1
+        fi
+        echo "compile_fail_demo falló con E0382, como tiene que ser"
+
+    - name: tests/disponible
+      shell: bash
+      working-directory: tests/disponible
+      env:
+        RUSTC_BOOTSTRAP: "1"
+      run: cargo run --release --locked
+
+    - uses: ./.github/actions/cargo-deny
+
+    # Sin libc en el crate ni en lo que lo usa (deny.toml, desde la raíz).
+    - name: cargo deny del crate y de tests/
+      shell: bash
+      run: |
+        for m in midland-uapi/Cargo.toml tests/hello/Cargo.toml tests/disponible/Cargo.toml; do
+          echo "--- $m"
+          cargo deny --manifest-path "$m" check bans
+        done
+
+    # Empaqueta y compila el paquete como lo vería crates.io, sin publicar. --allow-dirty: src/gen/ está en el
+    # .gitignore y cargo lo ve como cambios sin commitear (CLAUDE.md, Trampas).
+    - name: cargo publish --dry-run
+      shell: bash
+      working-directory: midland-uapi
+      run: cargo publish --dry-run --locked --allow-dirty

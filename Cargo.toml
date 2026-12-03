@@ -6,13 +6,19 @@ publish = false
 autobins = false
 # `cargo run` corre el generador del crate (los otros binarios son lo de Vulkan).
 default-run = "midland-uapi-rust"
-description = "Lee el IR del generador (UAPI.merged.json) y escribe el crate midland-uapi, no_std y sin libc"
+description = "Lee el IR del generador (UAPI.merged.json) y escribe src/gen/ del crate midland-uapi"
 
-# Herramienta del host: compila para el host, sin el target propio. Un solo paquete, sin workspace: tests/hello y
-# tests/disponible son paquetes aparte (cada uno con su [workspace] vacío) que consumen el crate generado.
+# Herramienta del host: compila para el host, sin el target propio. Sin workspace: el crate (midland-uapi/), y
+# tests/hello y tests/disponible son paquetes aparte. Este Cargo.toml no tiene `[workspace]`, así que cargo no los
+# junta con éste: cada uno es la raíz de lo suyo.
 
 [dependencies]
+# El IR tipado (src/ir.rs): serde con structs, y la ruta del campo que no encaja en el mensaje de error.
+serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+serde_path_to_error = "0.1"
+# Las features que declara midland-uapi/Cargo.toml, para compararlas con las del IR.
+toml = { version = "0.9", default-features = false, features = ["parse", "serde"] }
 # El crate se arma como tokens de Rust (quote), se valida como un archivo de Rust (syn) y se escribe formateado
 # (prettyplease): el generador no escribe Rust como texto.
 proc-macro2 = "1"

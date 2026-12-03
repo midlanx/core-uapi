@@ -1,0 +1,12 @@
+# Las actions van fijadas por SHA; Dependabot propone el PR cuando sale una versión nueva. Lo mismo para Cargo: el
+# generador (la raíz) es el que tiene dependencias de crates.io; el crate y tests/ no tienen, pero van por si las suman.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directories: ["/", "/.github/actions/*"]
+    schedule:
+      interval: weekly
+  - package-ecosystem: cargo
+    directories: ["/", "/midland-uapi", "/tests/hello", "/tests/disponible"]
+    schedule:
+      interval: weekly
